@@ -6,6 +6,8 @@ import { MAX_INGEST_BYTES } from "../../constants/config.js";
 import { HTTP_NO_CONTENT, HTTP_BAD_REQUEST, HTTP_METHOD_NOT_ALLOWED, HTTP_PAYLOAD_TOO_LARGE, TIMELINE_FETCH, TIMELINE_LOG, TIMELINE_ERROR, TIMELINE_QUERY } from "../../constants/labels.js";
 import { sendJson } from "./shared.js";
 import { routeSDKEvent } from "./sdk-event-parser.js";
+import { SDK_EVENT_HELLO } from "../../constants/labels.js";
+import { session } from "../../telemetry/index.js";
 
 function isBrakitBatch(msg: unknown): msg is TelemetryBatch {
   return (
@@ -81,6 +83,15 @@ export function createIngestHandler(
 
         if (isSDKPayload(body)) {
           for (const event of body.events) {
+            if (event.type === SDK_EVENT_HELLO) {
+              const d = event.data as Record<string, unknown>;
+              session.recordPythonStack({
+                framework: String(d.framework ?? "unknown"),
+                adapters: Array.isArray(d.adapters) ? d.adapters.map(String) : [],
+                pythonVersion: String(d.pythonVersion ?? "unknown"),
+              });
+              continue;
+            }
             routeSDKEvent(event, stores);
           }
           res.writeHead(HTTP_NO_CONTENT);

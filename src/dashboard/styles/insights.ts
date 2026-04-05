@@ -8,13 +8,24 @@ export function getInsightsStyles(): string {
 .insights-chip-count{font-size:10px;font-family:var(--mono);background:rgba(0,0,0,.08);padding:1px 5px;border-radius:8px}
 .insights-chip.active .insights-chip-count{background:rgba(255,255,255,.25)}
 
+/* Summary bar */
+.insights-summary{display:flex;gap:14px;padding:10px 28px;font-size:12px;font-weight:500;border-bottom:1px solid var(--border)}
+.insights-summary-stat{display:flex;align-items:center;gap:4px}
+.insights-summary-stat.critical{color:var(--red)}
+.insights-summary-stat.warning{color:var(--amber)}
+.insights-summary-stat.resolved{color:var(--green)}
+
+/* AI hint */
+.insights-ai-hint{font-size:11px;color:var(--text-muted);padding:0 0 12px}
+.insights-ai-hint code{background:var(--bg-muted);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:11px}
+
 /* Insights card list */
 .insights-list{padding:16px 28px}
 
 .insights-empty{display:flex;align-items:center;gap:10px;padding:24px;color:var(--green);font-size:14px;font-weight:500}
 .insights-empty-icon{font-size:18px}
 
-.insights-card{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all .15s;margin-bottom:8px}
+.insights-card{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all .15s;margin-bottom:6px}
 .insights-card:hover{border-color:var(--border-light);box-shadow:0 2px 8px rgba(0,0,0,.04)}
 .insights-card.expanded{border-color:var(--border-light);box-shadow:0 2px 8px rgba(0,0,0,.04)}
 .insights-card.resolved{opacity:.55}

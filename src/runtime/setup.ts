@@ -5,7 +5,7 @@ import { setupErrorHook } from "../instrument/hooks/errors.js";
 import { createDefaultRegistry } from "../instrument/adapters/index.js";
 import { createDashboardHandler } from "../dashboard/router.js";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { existsSync, unlinkSync } from "node:fs";
+import { existsSync, unlinkSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { EventBus } from "../core/event-bus.js";
 import type { Services } from "../core/services.js";
@@ -22,17 +22,18 @@ import {
   DEFAULT_MAX_BODY_CAPTURE,
   METRICS_DIR,
   PORT_FILE,
-  KNOWN_DEPENDENCY_NAMES,
   EXIT_REASON_SIGINT,
   EXIT_REASON_SIGTERM,
   EXIT_REASON_CLEAN,
   TELEMETRY_EVENT_SETUP_COMPLETED,
   TELEMETRY_EVENT_FIRST_REQUEST,
 } from "../constants/index.js";
+import { KNOWN_DEPENDENCY_NAMES, INSTALLED_HOOKS } from "../constants/detection.js";
 import type {
   TelemetryEvent,
   BrakitConfig,
   Framework,
+  StackDetectionResult,
   TracedFetch,
   TracedLog,
   TracedError,
@@ -46,19 +47,11 @@ import { getErrorMessage } from "../utils/type-guards.js";
 import { getProjectDataDir } from "../utils/fs.js";
 import {
   detectFrameworkFromDeps,
-  detectPackageManagerSync,
+  detectPackageManager,
+  detectConfigFiles,
 } from "../detect/project.js";
-import {
-  initSession,
-  trackSession,
-  trackEvent,
-  recordRequestCount,
-  recordInsightTypes,
-  recordRulesTriggered,
-  recordSetupCompleted,
-  recordFirstRequest,
-  recordExitReason,
-} from "../telemetry/index.js";
+import { detectJsRuntime, extractLoadedPackages } from "../detect/runtime.js";
+import { session, flushSession, trackEvent } from "../telemetry/index.js";
 
 let initPromise: Promise<void> | null = null;
 
@@ -97,12 +90,7 @@ function createStores(bus: EventBus): Stores {
 
 /*  Phase 2 — Install instrumentation hooks                           */
 
-function installHooks(bus: EventBus): {
-  framework: Framework;
-  adapterNames: string[];
-  adaptersFailed: string[];
-  frameworkCandidates: string[];
-} {
+function installHooks(bus: EventBus): StackDetectionResult {
   const telemetryEmit = (event: TelemetryEvent): void => {
     const channel = `telemetry:${event.type}` as keyof ChannelMap;
     bus.emit(channel, event.data as ChannelMap[typeof channel]);
@@ -118,24 +106,27 @@ function installHooks(bus: EventBus): {
   const cwd = process.cwd();
 
   let framework: Framework = "unknown";
-  let frameworkCandidates: string[] = [];
+  let detectedDependencies: string[] = [];
+  let configFilesDetected: string[] = [];
   try {
     const pkg = JSON.parse(
-      require("node:fs").readFileSync(resolve(cwd, "package.json"), "utf-8"),
+      readFileSync(resolve(cwd, "package.json"), "utf-8"),
     );
     const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
     framework = detectFrameworkFromDeps(allDeps);
-    // Capture which deps were found for telemetry diagnostics (no PII — just package names)
-    frameworkCandidates = KNOWN_DEPENDENCY_NAMES.filter((dep) => dep in allDeps);
+    detectedDependencies = KNOWN_DEPENDENCY_NAMES.filter((dep) => dep in allDeps);
+    configFilesDetected = detectConfigFiles(cwd);
   } catch {
-    /* no package.json */
+    /* no package.json or bundler blocked fs access */
   }
 
   return {
     framework,
     adapterNames: adapterRegistry.getActive().map((a) => a.name),
     adaptersFailed: [...adapterRegistry.getFailed()],
-    frameworkCandidates,
+    detectedDependencies,
+    configFilesDetected,
+    jsRuntime: detectJsRuntime(),
   };
 }
 
@@ -192,14 +183,12 @@ function registerLifecycle(
   const sendTelemetry = (): void => {
     if (telemetrySent) return;
     telemetrySent = true;
-    recordRequestCount(stores.requestStore.getAll().length);
-    recordInsightTypes(
+    session.recordCounts(
+      stores.requestStore.getAll().length,
       services.analysisEngine.getInsights().map((i) => i.type),
-    );
-    recordRulesTriggered(
       services.analysisEngine.getFindings().map((f) => f.rule),
     );
-    trackSession(allServices);
+    flushSession(allServices);
   };
 
   let teardownCalled = false;
@@ -223,11 +212,11 @@ function registerLifecycle(
 
   health.setTeardown(runTeardown);
 
-  process.on("SIGINT", () => { recordExitReason(EXIT_REASON_SIGINT); });
-  process.on("SIGTERM", () => { recordExitReason(EXIT_REASON_SIGTERM); });
+  process.on("SIGINT", () => { session.recordExitReason(EXIT_REASON_SIGINT); });
+  process.on("SIGTERM", () => { session.recordExitReason(EXIT_REASON_SIGTERM); });
   process.on("beforeExit", async () => {
     await drainPendingCaptures();
-    recordExitReason(EXIT_REASON_CLEAN);
+    session.recordExitReason(EXIT_REASON_CLEAN);
     sendTelemetry();
   });
   process.on("exit", () => {
@@ -253,20 +242,22 @@ async function doSetup(): Promise<void> {
   } as Services;
 
   // Phase 2 — instrumentation hooks
-  const { framework, adapterNames, adaptersFailed, frameworkCandidates } = installHooks(bus);
+  const detection = installHooks(bus);
 
-  initSession(framework, detectPackageManagerSync(cwd), false, adapterNames);
+  session.init(detection.framework, detectPackageManager(cwd), false, detection.adapterNames);
 
   const setupDurationMs = Date.now() - setupStart;
-  recordSetupCompleted({ frameworkCandidates, adaptersFailed, setupDurationMs });
+  session.recordSetup(detection, setupDurationMs);
 
   trackEvent(TELEMETRY_EVENT_SETUP_COMPLETED, {
-    framework,
-    framework_detection_candidates: frameworkCandidates,
-    adapters_detected: adapterNames,
-    adapters_failed: adaptersFailed,
-    hooks_installed: ["fetch", "console", "error"],
+    framework: detection.framework,
+    framework_detection_candidates: detection.detectedDependencies,
+    adapters_detected: detection.adapterNames,
+    adapters_failed: detection.adaptersFailed,
+    hooks_installed: [...INSTALLED_HOOKS],
     setup_duration_ms: setupDurationMs,
+    config_files_detected: detection.configFilesDetected,
+    js_runtime: detection.jsRuntime,
   });
 
   // Phase 3 — graph builder
@@ -295,10 +286,15 @@ async function doSetup(): Promise<void> {
     onFirstRequest(port) {
       setBrakitPort(port);
       brakitDebug(`[setup] onFirstRequest fired, port=${port}`);
-      recordFirstRequest();
+
+      const loadedPackages = extractLoadedPackages();
+      session.recordFirstRequest(loadedPackages);
+
       trackEvent(TELEMETRY_EVENT_FIRST_REQUEST, {
         port,
         time_to_first_request_ms: Date.now() - setupStart,
+        loaded_packages: loadedPackages,
+        loaded_package_count: loadedPackages.length,
       });
 
       void (async () => {

@@ -53,8 +53,7 @@ import { createGraphHandler } from "./api/graph.js";
 import { createSSEHandler } from "./sse.js";
 import { getDashboardHtml } from "./page.js";
 import {
-  recordTabViewed,
-  recordDashboardOpened,
+  session,
   recordGraphFeature,
   isTelemetryEnabled,
 } from "../telemetry/index.js";
@@ -101,7 +100,7 @@ export function createDashboardHandler(
       const url = new URL(req.url ?? "/", "http://localhost");
       const tab = url.searchParams.get("tab");
       if (tab && tab.length <= MAX_TAB_NAME_LENGTH && VALID_TABS.has(tab as DashboardView)) {
-        recordTabViewed(tab);
+        session.recordTabViewed(tab);
       }
       const event = url.searchParams.get("event");
       if (event && event.length <= MAX_TAB_NAME_LENGTH) {
@@ -122,7 +121,7 @@ export function createDashboardHandler(
       return;
     }
 
-    if (isTelemetryEnabled()) recordDashboardOpened();
+    if (isTelemetryEnabled()) session.recordDashboardOpened();
     res.writeHead(HTTP_OK, {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-cache",

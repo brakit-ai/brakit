@@ -100,21 +100,8 @@ export const SDK_EVENT_FETCH = "fetch" as const;
 export const SDK_EVENT_LOG = "log" as const;
 export const SDK_EVENT_ERROR = "error" as const;
 export const SDK_EVENT_AUTH_CHECK = "auth.check" as const;
+export const SDK_EVENT_HELLO = "sdk.hello" as const;
 
-// ── Telemetry ──
-
-export const POSTHOG_HOST = "https://us.i.posthog.com";
-export const POSTHOG_CAPTURE_PATH = "/i/v0/e/";
-export const POSTHOG_REQUEST_TIMEOUT_MS = 3_000;
-export const POSTHOG_SPAWN_TIMEOUT_MS = 5_000;
-export const SIGNAL_EXIT_SIGINT = 130;
-export const SIGNAL_EXIT_SIGTERM = 143;
-
-/**
- * Thresholds (in ms) for categorizing endpoint response times
- * into human-readable buckets for telemetry reporting.
- */
-export const SPEED_BUCKET_THRESHOLDS = [200, 500, 1_000, 2_000, 5_000] as const;
 
 // ── Timeline ──
 
@@ -124,3 +111,9 @@ export const TIMELINE_FETCH = "fetch" as const;
 export const TIMELINE_LOG = "log" as const;
 export const TIMELINE_ERROR = "error" as const;
 export const TIMELINE_QUERY = "query" as const;
+
+// ── Unicode symbols ──
+
+export const UNICODE_ARROW = "\u2192";
+export const UNICODE_EM_DASH = "\u2014";
+export const UNICODE_CHECK_MARK = "\u2713";

@@ -14,10 +14,21 @@ export interface TelemetryConfig {
 const CONFIG_DIR = join(homedir(), ".brakit");
 const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 
+function isValidTelemetryConfig(value: unknown): value is TelemetryConfig {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as TelemetryConfig).telemetry === "boolean" &&
+    typeof (value as TelemetryConfig).anonymousId === "string" &&
+    (value as TelemetryConfig).anonymousId.length > 0
+  );
+}
+
 export function readConfig(): TelemetryConfig | null {
   try {
     if (!existsSync(CONFIG_PATH)) return null;
-    return JSON.parse(readFileSync(CONFIG_PATH, "utf-8")) as TelemetryConfig;
+    const parsed: unknown = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
+    return isValidTelemetryConfig(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -42,9 +53,7 @@ export function writeConfig(config: TelemetryConfig): void {
 
 export function getOrCreateConfig(): TelemetryConfig {
   const existing = readConfig();
-  if (existing && typeof existing.telemetry === "boolean" && existing.anonymousId) {
-    return existing;
-  }
+  if (existing) return existing;
   const config: TelemetryConfig = { telemetry: true, anonymousId: randomUUID() };
   writeConfig(config);
   return config;
@@ -56,7 +65,8 @@ export function isTelemetryEnabled(): boolean {
   if (cachedEnabled !== null) return cachedEnabled;
   const env = process.env.BRAKIT_TELEMETRY;
   if (env !== undefined) {
-    cachedEnabled = env !== "false" && env !== "0" && env !== "off";
+    const normalized = env.toLowerCase().trim();
+    cachedEnabled = normalized !== "false" && normalized !== "0" && normalized !== "off";
     return cachedEnabled;
   }
   cachedEnabled = readConfig()?.telemetry ?? true;
