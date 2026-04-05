@@ -58,7 +58,7 @@ export interface LiveMetricsResponse {
   endpoints: LiveEndpointData[];
 }
 
-export type SDKEventType = "request" | "db.query" | "fetch" | "log" | "error" | "auth.check";
+export type SDKEventType = "request" | "db.query" | "fetch" | "log" | "error" | "auth.check" | "sdk.hello";
 
 export interface SDKEvent {
   type: SDKEventType;

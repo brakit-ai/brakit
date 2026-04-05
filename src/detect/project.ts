@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Framework, DetectedProject, DetectedPythonProject, PythonPackageManager } from "../types/index.js";
 import { fileExists } from "../utils/fs.js";
+import { KNOWN_CONFIG_FILES } from "../constants/detection.js";
 
 export type PackageManager = DetectedProject["packageManager"];
 
@@ -49,20 +50,9 @@ export async function detectProject(
   const devBin = matched ? join(rootDir, "node_modules", ".bin", matched.bin) : "";
   const defaultPort = matched?.defaultPort ?? 3000;
 
-  const packageManager = await detectPackageManager(rootDir);
+  const packageManager = detectPackageManager(rootDir);
 
   return { framework, devCommand, devBin, defaultPort, packageManager };
-}
-
-async function detectPackageManager(
-  rootDir: string,
-): Promise<PackageManager> {
-  if (await fileExists(join(rootDir, "bun.lockb"))) return "bun";
-  if (await fileExists(join(rootDir, "bun.lock"))) return "bun";
-  if (await fileExists(join(rootDir, "pnpm-lock.yaml"))) return "pnpm";
-  if (await fileExists(join(rootDir, "yarn.lock"))) return "yarn";
-  if (await fileExists(join(rootDir, "package-lock.json"))) return "npm";
-  return "unknown";
 }
 
 /** Match framework from a merged dependencies object. */
@@ -73,8 +63,16 @@ export function detectFrameworkFromDeps(allDeps: Record<string, unknown>): Frame
   return "unknown";
 }
 
-/** Synchronous package manager detection via lock-file presence. */
-export function detectPackageManagerSync(rootDir: string): PackageManager {
+export function detectConfigFiles(rootDir: string): string[] {
+  const found = new Set<string>();
+  for (const [file, label] of Object.entries(KNOWN_CONFIG_FILES)) {
+    if (existsSync(join(rootDir, file))) found.add(label);
+  }
+  return [...found];
+}
+
+/** Detect package manager from lock-file presence. */
+export function detectPackageManager(rootDir: string): PackageManager {
   if (existsSync(join(rootDir, "bun.lockb")) || existsSync(join(rootDir, "bun.lock"))) return "bun";
   if (existsSync(join(rootDir, "pnpm-lock.yaml"))) return "pnpm";
   if (existsSync(join(rootDir, "yarn.lock"))) return "yarn";

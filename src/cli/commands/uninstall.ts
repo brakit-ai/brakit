@@ -24,7 +24,7 @@ import {
 import { brakitDebug } from "../../utils/log.js";
 import { getErrorMessage } from "../../utils/type-guards.js";
 import { trackEvent } from "../../telemetry/index.js";
-import { TELEMETRY_EVENT_CLI_UNINSTALL } from "../../constants/config.js";
+import { TELEMETRY_EVENT_CLI_UNINSTALL } from "../../constants/telemetry.js";
 
 /**
  * Entry point files where brakit may have prepended an import line.

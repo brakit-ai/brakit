@@ -58,3 +58,10 @@ export type {
   StatefulIssue,
   IssuesData,
 } from "./issue-lifecycle.js";
+
+export type {
+  JsRuntime,
+  ExitReason,
+  HookName,
+  StackDetectionResult,
+} from "./detection.js";

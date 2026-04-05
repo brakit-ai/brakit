@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import installCommand from "../src/cli/commands/install.js";
 import uninstallCommand from "../src/cli/commands/uninstall.js";
 import { trackEvent } from "../src/telemetry/index.js";
-import { TELEMETRY_EVENT_CLI_INVOKED } from "../src/constants/config.js";
+import { TELEMETRY_EVENT_CLI_INVOKED } from "../src/constants/telemetry.js";
 
 const sub = process.argv[2];
 const command = sub === "uninstall" ? "uninstall" : sub === "mcp" ? "mcp" : "install";

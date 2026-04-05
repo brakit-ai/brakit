@@ -78,7 +78,12 @@ export class InsightsView extends BkViewBase {
         `)}
       </div>
 
+      ${this.renderSummaryBar(nonStale)}
+
       <div class="insights-list">
+        ${(open.length + regressed.length) > 0 ? html`
+          <div class="insights-ai-hint">Copy to your AI: <code>"Fix brakit findings"</code></div>
+        ` : nothing}
         ${open.length === 0 && regressed.length === 0 && verifying.length === 0 && resolved.length === 0 && dismissed.length === 0
           ? html`<div class="insights-empty"><span class="insights-empty-icon">\u2713</span>${this.filter === "all" ? "All clear \u2014 no issues detected" : `No ${this.filter} issues`}</div>`
           : nothing}
@@ -126,6 +131,23 @@ export class InsightsView extends BkViewBase {
     `;
   }
 
+  private renderSummaryBar(nonStale: StatefulIssue[]) {
+    const active = nonStale.filter((e) => (e.state === "open" || e.state === "regressed") && e.aiStatus !== "wont_fix");
+    const critical = active.filter((e) => e.issue.severity === "critical").length;
+    const warning = active.filter((e) => e.issue.severity === "warning").length;
+    const resolved = nonStale.filter((e) => e.state === "resolved").length;
+
+    if (critical === 0 && warning === 0 && resolved === 0) return nothing;
+
+    return html`
+      <div class="insights-summary">
+        ${critical > 0 ? html`<span class="insights-summary-stat critical">${critical} critical</span>` : nothing}
+        ${warning > 0 ? html`<span class="insights-summary-stat warning">${warning} warning</span>` : nothing}
+        ${resolved > 0 ? html`<span class="insights-summary-stat resolved">${resolved} resolved</span>` : nothing}
+      </div>
+    `;
+  }
+
   private renderIssueCard(entry: StatefulIssue, idx: number) {
     const issue = entry.issue;
     const severityConfig = SEVERITY_MAP[issue.severity] || SEVERITY_MAP["info"];
@@ -150,11 +172,13 @@ export class InsightsView extends BkViewBase {
             ${isResolved ? html`<span class="insights-badge-resolved">resolved</span>` : nothing}
           </div>
           <div class="insights-card-desc">${issue.desc}</div>
-          ${issue.detail ? html`<div class="insights-card-detail">${issue.detail}</div>` : nothing}
-          ${entry.cleanHitsSinceLastSeen > 0 ? html`
-            <div class="insights-card-progress">${entry.cleanHitsSinceLastSeen}/${CLEAN_HITS_FOR_RESOLUTION} clean requests</div>
+          ${isExpanded ? html`
+            ${issue.detail ? html`<div class="insights-card-detail">${issue.detail}</div>` : nothing}
+            ${entry.cleanHitsSinceLastSeen > 0 ? html`
+              <div class="insights-card-progress">${entry.cleanHitsSinceLastSeen}/${CLEAN_HITS_FOR_RESOLUTION} clean requests</div>
+            ` : nothing}
+            ${issue.hint ? html`<div class="insights-card-hint">${issue.hint}</div>` : nothing}
           ` : nothing}
-          ${isExpanded && issue.hint ? html`<div class="insights-card-hint">${issue.hint}</div>` : nothing}
         </div>
         ${issue.hint ? html`<span class="insights-card-arrow">${isExpanded ? "\u2193" : "\u2192"}</span>` : nothing}
       </div>
